@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Realm Sound Events</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Lilita+One&family=Silkscreen&display=swap">
+<style>
+/* Layout: a field checklist. Bank tallies up top, one filter bar, then a long table grouped bank → family.
+   Standalone (the team's handoff site): ticks save in this browser. Inside Claude: the artifact's store. */
+:root {
+  --surface: #fbf8ef; --raised: #fce7c3; --sunk: #f3e3cc;
+  --text: #1a0d24; --muted: #5c4466; --link: #b3141e;
+  --ink: #070310; --on-brand: #070310;
+  --red: #f92b32; --fox: #fb9559; --apricot: #f8bf8d; --liberated: #5ee6c4; --dusk: #8d59ac;
+  --rule: #e6d2b8; --focus: #22337c;
+  --display: "Lilita One", "Arial Black", sans-serif;
+  --body: Fredoka, "Trebuchet MS", sans-serif;
+  --hud: Silkscreen, "Courier New", monospace;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --surface: #1a0d24; --raised: #2a1638; --sunk: #0e0614; --text: #fbf8ef; --muted: #c9b3d6; --link: #fb5039;
+  --rule: #3a2450; --focus: #fce7c3; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --surface: #1a0d24; --raised: #2a1638; --sunk: #0e0614; --text: #fbf8ef; --muted: #c9b3d6; --link: #fb5039;
+  --rule: #3a2450; --focus: #fce7c3; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { margin: 0; background: var(--surface); color: var(--text); font: 400 16px/1.5 var(--body); }
+.hnav { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; max-width: 1180px; margin: 0 auto; padding: 14px max(16px, env(safe-area-inset-left, 0px)) 0; font: 13px var(--hud) }
+.hnav a { color: var(--link) }
+.hnav a[aria-current] { color: var(--text); text-decoration: none }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 24px; }
+h1 { font: 400 clamp(34px, 6vw, 52px)/1 var(--display); margin: 0; letter-spacing: .01em; text-wrap: balance }
+h2 { font: 400 22px/1.1 var(--display); margin: 0 }
+p { margin: 0; max-width: 72ch }
+.lede { color: var(--muted); font-size: 17px }
+code { font: 13px var(--mono); background: var(--sunk); padding: 1px 5px; border-radius: 4px }
+a { color: var(--link) }
+
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px }
+.how div { background: var(--raised); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 4px 0 var(--ink); padding: 14px 16px; min-width: 0 }
+.how b { font: 400 18px var(--display); display: block; margin-bottom: 4px }
+.how p { font-size: 15px }
+
+.banks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px }
+.bank { background: var(--sunk); border-radius: 12px; padding: 10px 12px; border: 2px solid var(--rule); cursor: pointer; text-align: left; color: inherit; font: inherit; display: grid; gap: 6px }
+.bank[aria-pressed="true"] { border-color: var(--ink); background: var(--raised); box-shadow: 0 3px 0 var(--ink) }
+.bank .name { font: 400 17px var(--display) }
+.bank .nums { font: 12px var(--hud); color: var(--muted); font-variant-numeric: tabular-nums }
+.bar { height: 8px; border-radius: 6px; background: var(--surface); border: 2px solid var(--ink); overflow: hidden; display: flex }
+.bar i { display: block; height: 100% }
+.bar .h { background: var(--liberated) } .bar .m { background: var(--apricot) }
+
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); padding-block: 10px; border-bottom: 2px solid var(--rule) }
+.seg { display: inline-flex; border: 3px solid var(--ink); border-radius: 999px; overflow: hidden; background: var(--raised) }
+.seg button { font: 13px var(--hud); padding: 6px 11px; border: 0; background: none; color: var(--text); cursor: pointer }
+.seg button[aria-pressed="true"] { background: var(--fox); color: var(--on-brand) }
+input[type=search] { font: 15px var(--body); padding: 7px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--sunk); color: var(--text); min-width: 0; flex: 1 1 180px }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+.count { font: 12px var(--hud); color: var(--muted) }
+
+.tablebox { overflow-x: auto; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 6px 0 var(--ink); background: var(--surface) }
+table { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 14.5px }
+th { font: 12px var(--hud); text-align: left; color: var(--muted); padding: 10px 10px; background: var(--sunk); position: sticky; top: 0 }
+td { padding: 8px 10px; border-top: 1px solid var(--rule); vertical-align: top }
+tr.bankrow td { background: var(--raised); border-top: 3px solid var(--ink); padding: 12px 10px 8px }
+tr.bankrow h2 span { font: 400 14px var(--body); color: var(--muted); margin-left: 8px }
+tr.grouprow td { font: 400 15px var(--display); color: var(--dusk); padding-top: 14px; border-top: none }
+:root:not([data-theme="light"]) tr.grouprow td { color: var(--apricot) }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) tr.grouprow td { color: var(--dusk) } }
+:root[data-theme="light"] tr.grouprow td { color: var(--dusk) }
+.path { font: 13px var(--mono); word-break: break-all }
+.note { display: block; color: var(--muted); font-size: 13px; margin-top: 2px }
+.kind, .pri, .today { font: 11px var(--hud); white-space: nowrap; padding: 2px 7px; border-radius: 6px; border: 2px solid var(--ink); display: inline-block }
+.kind { background: var(--sunk) }
+.today.wired { background: var(--liberated); color: var(--on-brand) }
+.today.borrow { background: var(--apricot); color: var(--on-brand) }
+.today.silent { background: var(--sunk) }
+.today.new { background: var(--surface); border-style: dashed }
+.pri.p1 { background: var(--fox); color: var(--on-brand) }
+.pri.p2 { background: var(--raised) }
+.pri.p3 { background: transparent; border-color: var(--rule); color: var(--muted) }
+
+.st { width: 34px; height: 34px; border-radius: 10px; border: 3px solid var(--ink); background: var(--sunk); cursor: pointer; font: 16px var(--hud); color: var(--on-brand); display: grid; place-items: center; padding: 0 }
+.st[data-s="1"] { background: var(--apricot) }
+.st[data-s="2"] { background: var(--liberated) }
+.st:disabled { cursor: default; opacity: .8 }
+tr.done td:not(:first-child) { opacity: .62 }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; color: var(--muted); align-items: center }
+.legend .st { width: 22px; height: 22px; border-width: 2px; font-size: 11px; display: inline-grid; vertical-align: middle; margin-right: 4px; cursor: default }
+.status { font: 12px var(--hud); color: var(--muted) }
+@media (prefers-reduced-motion: no-preference) { .st { transition: background .12s } }
+</style>
+</head>
+<body>
+<nav class="hnav" id="hnav" aria-label="Handoff documents">
+  <a href="./">Yip Realms handoff</a>
+  <a href="realm-sound-events.html" aria-current="page">Sound events</a>
+  <a href="taka-animation-shots.html">Taka animation shots</a>
+</nav>
+
+<div class="wrap">
+  <header style="display:grid;gap:10px">
+    <h1>Realm Sound Events</h1>
+    <p class="lede">Every sound Yip Realms needs from your FMOD Studio project: the event path, the bank it belongs to, 2D or 3D, one-shot or loop, and whether the game already sends it. Tick each one through as you go.</p>
+  </header>
+
+  <section class="how">
+    <div><b>Paths</b><p>The game plays <code>event:/realm/&lt;cue&gt;</code> once per cue. Keep that folder flat. <code>/music</code>, <code>/ui</code> and <code>/story</code> are proposed folders: they need code before they play.</p></div>
+    <div><b>Banks</b><p>A bank is where an event ships, not its folder. Today every bank in <code>banks.json</code> loads at start. Splitting them now lets Realm 1 and music load on their own later.</p></div>
+    <div><b>3D</b><p>One FMOD unit is 100 board units, so a phone-wide board is about ten units. The listener is the Coyote. Add a Spatializer for 3D events and leave it off for 2D ones.</p></div>
+    <div><b>Today column</b><p><b style="display:inline;font:inherit;font-weight:600">Wired</b>: plays as soon as the event exists. <b style="display:inline;font:inherit;font-weight:600">Borrows</b>: the game uses another cue for now. <b style="display:inline;font:inherit;font-weight:600">Silent</b>: the game event exists but has no cue. <b style="display:inline;font:inherit;font-weight:600">New</b>: needs new code.</p></div>
+  </section>
+
+  <div class="legend">
+    <span><span class="st" data-s="0"></span>To make</span>
+    <span><span class="st" data-s="1">½</span>Made in FMOD</span>
+    <span><span class="st" data-s="2">✓</span>Heard in game</span>
+    <span class="status" id="saveStatus">Loading saved progress…</span>
+  </div>
+
+  <section style="display:grid;gap:10px">
+    <h2>Banks</h2>
+    <div class="banks" id="banks"></div>
+  </section>
+
+  <div class="filters">
+    <div class="seg" role="group" aria-label="Priority" id="priSeg">
+      <button data-v="all" aria-pressed="true">All</button>
+      <button data-v="1" aria-pressed="false">1 · Start here</button>
+      <button data-v="2" aria-pressed="false">2 · Realm 1</button>
+      <button data-v="3" aria-pressed="false">3 · Later</button>
+    </div>
+    <div class="seg" role="group" aria-label="Today" id="todaySeg">
+      <button data-v="all" aria-pressed="true">Any</button>
+      <button data-v="wired" aria-pressed="false">Wired</button>
+      <button data-v="code" aria-pressed="false">Needs a cue</button>
+      <button data-v="open" aria-pressed="false">Not done</button>
+    </div>
+    <input type="search" id="q" placeholder="Search events, e.g. ninja, hole, comms" aria-label="Search events">
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="tablebox">
+    <table>
+      <thead><tr><th style="width:46px">Done</th><th>Event</th><th>Type</th><th>When it plays</th><th>Today</th><th>Priority</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <p class="lede" style="font-size:15px">Run <code>await __realmSound.check()</code> in the console while a game runs: it lists cues with no event and events no cue plays. It only checks <code>event:/realm/</code>. Built from <code>packages/realm-player/src/audio.ts</code> on 2026-11-21.</p>
+</div>
+
+<script>
+{
+// [bank, family, path, kind, when it plays, today, priority, note]
+// today: "wired" | "borrows:<cue>" | "silent" | "new"
+const B = { M: "Master", R: "Realm", U: "UI", Mu: "Music", S: "Story", Bo: "Bosses", R1: "Realm1" };
+const BANK_NOTE = {
+  Master: "Mixer, buses, VCAs, snapshots and global parameters. Ships with Master.strings.bank.",
+  Realm: "Shared gameplay: player, rounds, bots, the page, encounter flow. Loaded in every realm.",
+  UI: "Menus, cards, Armory, waystation.",
+  Music: "Shared music and stings: title, Station, combat for creator realms.",
+  Story: "Station, Digitizer, Tamika's comms, Whispers, the testing area.",
+  Bosses: "Xerxes and the shared boss moments. Realm bosses can move to their realm's bank.",
+  Realm1: "Only what Realm 1 needs: its ambience, music and boss. Fill it from your paper draft."
+};
+const E = [
+  // ---------- Master ----------
+  [B.M,"Setup","Buses: Music · Ambience · SFX/Player · SFX/Bots · SFX/World · UI · Comms","Setup","Route every event to one of these so each can be mixed and ducked.","new","1","Mixer window → New group bus. Settings later get a slider per bus."],
+  [B.M,"Setup","Global parameter: intensity (0–1)","Setup","The game sets it every frame from how hot the fight is.","wired","1","Preset Parameters → New → Global, range 0–1. Music reads it."],
+  [B.M,"Setup","Banks: Master, Realm, UI, Music, Story, Bosses, Realm1","Setup","Create these in the Banks browser; assign each event as you make it.","new","1","Master.strings.bank is made for you; the game needs it to find events by name."],
+  [B.M,"Setup","Build: HTML5, FMOD Studio 2.04 → apps/games-lab/fmod/banks/","Setup","Copy the built banks in and list them in banks.json, Master first.","wired","1","{\"banks\": [\"Master.bank\", \"Master.strings.bank\", \"Realm.bank\", …]}"],
+  [B.M,"Setup","Max instances on busy events","Setup","shot-*, impact-*, enemy-defeated: cap 6–10, steal oldest.","new","1","The game plays up to 64 voices at once."],
+  [B.M,"Snapshots","snapshot:/comms-duck","Snapshot","While Tamika talks, lower Music and SFX a few dB.","new","2"],
+  [B.M,"Snapshots","snapshot:/paused","Snapshot","Pause menu open: low-pass the game, keep UI clear.","new","3"],
+  [B.M,"Snapshots","snapshot:/low-health","Snapshot","Health low: muffle and narrow everything except the player.","new","3"],
+
+  // ---------- Realm: player ----------
+  [B.R,"Player","event:/realm/shot-player","3D one-shot","Every Pulse shot (the default round).","wired","1","Plays the most. 3–5 variations, small pitch spread, short tail."],
+  [B.R,"Player","event:/realm/dash","3D one-shot","Taka dashes.","wired","1","Also stands in for pushes, landings, the ninja's vanish and thrown page pieces until they get their own."],
+  [B.R,"Player","event:/realm/player-hurt","3D one-shot","Taka takes damage.","wired","1","Also plays for falling into a hole today."],
+  [B.R,"Player","event:/realm/emp","3D one-shot","EMP goes off.","wired","2"],
+  [B.R,"Player","event:/realm/emp-charge","3D loop","Holding to charge the EMP.","new","3","Stop on release; the release is emp."],
+  [B.R,"Player","event:/realm/player-fell","3D one-shot","Taka falls into a hole.","borrows:player-hurt","2"],
+  [B.R,"Player","event:/realm/player-landed","3D one-shot","Taka lands from a fall.","borrows:dash","3"],
+  [B.R,"Player","event:/realm/footsteps","3D loop","Taka walking; speed drives the rate.","new","3","Local parameter speed (0–1)."],
+  [B.R,"Player","event:/realm/low-health","2D loop","Health below a third.","new","2","Local parameter health (0–1). Pairs with the low-health snapshot."],
+  [B.R,"Player","event:/realm/player-defeated","2D one-shot","Taka goes down; the run ends.","new","2"],
+  [B.R,"Player","event:/realm/continue","2D one-shot","Continue: the run picks up again.","new","3"],
+  [B.R,"Player","event:/realm/grav-blast-charge","3D loop","Grav Blast gathering (Realm 1's item).","silent","2","grav-pulse already fires in the game."],
+  [B.R,"Player","event:/realm/grav-blast-release","3D one-shot","Grav Blast lets go.","new","2"],
+  [B.R,"Player","event:/realm/rubble-caught","3D one-shot","Grav Blast picks up a piece of debris.","silent","3"],
+
+  // ---------- Realm: rounds ----------
+  [B.R,"Rounds","event:/realm/shot-player-electric","3D one-shot","Firing an electric round (Arc).","wired","2"],
+  [B.R,"Rounds","event:/realm/arc","3D one-shot","Arc Blast jumps to a bot; instant bolts land.","wired","2","Also stands in for stuns, Medi pulses and bubbles popping."],
+  [B.R,"Rounds","event:/realm/water-charged","2D one-shot","Water round charged.","wired","2"],
+  [B.R,"Rounds","event:/realm/water-pulse","3D one-shot","Water round's pulse.","silent","3"],
+  [B.R,"Rounds","event:/realm/ricochet-bounce","3D one-shot","A ricochet shot turns off a wall.","borrows:impact-anchor","3","A bright ping, apart from the thud of a hit."],
+  [B.R,"Rounds","event:/realm/pierce","3D one-shot","Pierce mod passes through a bot.","new","3"],
+  [B.R,"Rounds","event:/realm/charge-up","3D loop","Charge mod building before the shot.","new","3"],
+  [B.R,"Rounds","event:/realm/burn-ignite","3D one-shot","Burn mod sets a bot alight.","new","3"],
+  [B.R,"Rounds","event:/realm/round-swap","2D one-shot","Switching rounds.","new","2","Gives each round an audible identity: track 1, ammo jobs."],
+  [B.R,"Rounds","event:/realm/round-dropped","3D one-shot","A round left on the ground or taken.","silent","3"],
+  [B.R,"Rounds","event:/realm/shot-fizzled","3D one-shot","A shot dies out.","silent","3","Many and small: keep it very quiet or leave silent."],
+  [B.R,"Rounds","event:/realm/callback","3D one-shot","A shot called back.","borrows:impact-block","3"],
+
+  // ---------- Realm: bots ----------
+  [B.R,"Bots","event:/realm/shot-enemy","3D one-shot","Any bot fires.","wired","1","Later: a parameter for which bot, or one event each."],
+  [B.R,"Bots","event:/realm/impact-enemy","3D one-shot","A shot hits a bot.","wired","1"],
+  [B.R,"Bots","event:/realm/enemy-defeated","3D one-shot","A bot dies (not guardians or bosses).","wired","1"],
+  [B.R,"Bots","event:/realm/strike","3D one-shot","A bot's melee strike.","wired","2"],
+  [B.R,"Bots","event:/realm/strike-breaker","3D one-shot","The Breaker's strike.","wired","2"],
+  [B.R,"Bots","event:/realm/strike-ninja","3D one-shot","The ninja's strike.","wired","2"],
+  [B.R,"Bots","event:/realm/spawn-tell","3D one-shot","Just before a bot spawns: the mark appears.","new","2","Track 4 needs this. One event with a labelled parameter bot: chaser, shooter, breaker, support, bomb, ninja, turret, sniper, spinblast."],
+  [B.R,"Bots","event:/realm/bot-arrived","3D one-shot","A bot appears.","silent","2","scene-spawned already fires."],
+  [B.R,"Bots","event:/realm/guardian-awakened","3D one-shot","A guardian wakes.","wired","2","Also the boss intro and boss scream today."],
+  [B.R,"Bots","event:/realm/guardian-defeated","3D one-shot","A guardian falls.","wired","2","Also the boss's defeat today."],
+  [B.R,"Bots","event:/realm/bomb-fuse","3D loop","A bomb bot arms.","silent","2","volatile-armed fires; stop on burst."],
+  [B.R,"Bots","event:/realm/sniper-aim","3D loop","A sniper's aim line is up.","new","3"],
+  [B.R,"Bots","event:/realm/spinblast-spin","3D loop","A spinblast spins up.","new","3"],
+  [B.R,"Bots","event:/realm/medi-heal","3D one-shot","Medi Bot heals.","borrows:arc","3"],
+  [B.R,"Bots","event:/realm/medi-overcharge","3D one-shot","Medi Bot overcharges.","silent","3"],
+  [B.R,"Bots","event:/realm/ninja-vanish","3D one-shot","The ninja swaps out.","borrows:dash","3"],
+  [B.R,"Bots","event:/realm/stunned","3D one-shot","A bot is stunned.","borrows:arc","3"],
+  [B.R,"Bots","event:/realm/armour-break","3D one-shot","An armoured variant's plates shatter.","borrows:cover-broken","3"],
+  [B.R,"Bots","event:/realm/bubble-pop","3D one-shot","A bubble variant's shield pops.","borrows:arc","3"],
+  [B.R,"Bots","event:/realm/bomber-blast","3D one-shot","A bomber's blast.","silent","3"],
+
+  // ---------- Realm: the page ----------
+  [B.R,"The page","event:/realm/blast","3D one-shot","Any explosion.","wired","1","Also bursts, generators going down, boss landings."],
+  [B.R,"The page","event:/realm/cover-broken","3D one-shot","A wall or cover breaks.","wired","1","Also holes opening and rubble landing today."],
+  [B.R,"The page","event:/realm/impact-cover","3D one-shot","A shot hits a breakable wall.","wired","2"],
+  [B.R,"The page","event:/realm/impact-anchor","3D one-shot","A shot hits an unbreakable anchor or invisible wall.","wired","2"],
+  [B.R,"The page","event:/realm/impact-shield","3D one-shot","A shot hits a shield.","wired","2"],
+  [B.R,"The page","event:/realm/impact-block","3D one-shot","A shot is blocked.","wired","2"],
+  [B.R,"The page","event:/realm/hole-opened","3D one-shot","The floor opens.","borrows:cover-broken","2"],
+  [B.R,"The page","event:/realm/holes-closed","3D one-shot","Holes close up.","silent","3"],
+  [B.R,"The page","event:/realm/rubble-landed","3D one-shot","Debris lands.","borrows:cover-broken","3"],
+  [B.R,"The page","event:/realm/void-edge","3D one-shot","Taka touches unseen ground's edge.","borrows:impact-anchor","3"],
+  [B.R,"The page","event:/realm/gate-opened","3D one-shot","A gate opens (and closes, for now).","wired","2"],
+  [B.R,"The page","event:/realm/gate-closed","3D one-shot","A gate closes.","borrows:gate-opened","3"],
+  [B.R,"The page","event:/realm/key-collected","3D one-shot","A key is found.","wired","2","Story scenes that give a key use it too."],
+  [B.R,"The page","event:/realm/pickup-spawned","3D one-shot","A pickup appears.","wired","2"],
+  [B.R,"The page","event:/realm/pickup-collected","3D one-shot","Taka grabs a pickup.","wired","1","Buying and rerolling use it today."],
+  [B.R,"The page","event:/realm/signal-revealed","3D one-shot","A signal shows itself.","wired","2"],
+  [B.R,"The page","event:/realm/signal-cleared","3D one-shot","A signal is cleared.","wired","2"],
+  [B.R,"The page","event:/realm/field-started","3D loop","A poison field starts.","silent","3","Stop on field-ended."],
+  [B.R,"The page","event:/realm/threat-woke","3D one-shot","A page element wakes as a threat.","borrows:impact-anchor","3"],
+  [B.R,"The page","event:/realm/threat-thrown","3D one-shot","A page piece is thrown.","borrows:dash","3"],
+  [B.R,"The page","event:/realm/threat-slammed","3D one-shot","A page piece slams down.","borrows:blast","3"],
+  [B.R,"The page","event:/realm/threat-broken","3D one-shot","A page threat breaks.","borrows:cover-broken","3"],
+  [B.R,"The page","event:/realm/generator-down","3D one-shot","A Shield Generator falls.","borrows:blast","3"],
+  [B.R,"The page","event:/realm/trigger-fired","2D one-shot","A creator's trigger goes off.","silent","3"],
+
+  // ---------- Realm: fight flow ----------
+  [B.R,"Fight flow","event:/realm/encounter-started","2D one-shot","The first wave of a fight.","wired","2"],
+  [B.R,"Fight flow","event:/realm/wave-started","2D one-shot","Each later wave.","wired","1"],
+  [B.R,"Fight flow","event:/realm/final-wave-started","2D one-shot","The last wave.","wired","2","Also boss phase changes today."],
+  [B.R,"Fight flow","event:/realm/encounter-cleared","2D one-shot","A fight is won.","wired","1"],
+  [B.R,"Fight flow","event:/realm/zone-freed","2D one-shot","A zone is freed.","wired","1","A bigger moment than encounter-cleared."],
+  [B.R,"Fight flow","event:/realm/exit-reached","3D one-shot","Taka reaches the exit.","wired","2"],
+
+  // ---------- UI ----------
+  [B.U,"Cards and shop","event:/realm/upgrade-chosen","2D one-shot","Picking an upgrade card.","wired","1","It's in the realm folder because the game plays it as a cue; the bank can still be UI. Waystation trades use it too."],
+  [B.U,"Cards and shop","event:/ui/card-hover","2D one-shot","Moving between cards.","new","3"],
+  [B.U,"Cards and shop","event:/ui/card-tuned","2D one-shot","A Tuned or signature card is dealt.","new","3"],
+  [B.U,"Cards and shop","event:/ui/buy","2D one-shot","Buying in the Armory.","borrows:pickup-collected","2"],
+  [B.U,"Cards and shop","event:/ui/reroll","2D one-shot","Rerolling the cards and shelf.","borrows:pickup-collected","3"],
+  [B.U,"Cards and shop","event:/ui/not-enough","2D one-shot","Too few shards.","new","3"],
+  [B.U,"Cards and shop","event:/ui/waystation-trade","2D one-shot","A waystation trade.","borrows:upgrade-chosen","3"],
+  [B.U,"Menus","event:/ui/move","2D one-shot","Focus moves between menu items.","new","2","Controllers and the Deck lean on this."],
+  [B.U,"Menus","event:/ui/confirm","2D one-shot","Choosing a menu item.","new","2"],
+  [B.U,"Menus","event:/ui/back","2D one-shot","Back or close.","new","2"],
+  [B.U,"Menus","event:/ui/tab","2D one-shot","Switching menu tabs.","new","3"],
+  [B.U,"Menus","event:/ui/toggle","2D one-shot","A setting switched on or off.","new","3"],
+  [B.U,"Menus","event:/ui/pause","2D one-shot","Pause opens.","new","3","Pairs with the paused snapshot."],
+  [B.U,"Menus","event:/ui/run-log-saved","2D one-shot","The run log is saved.","new","3"],
+
+  // ---------- Music ----------
+  [B.Mu,"Music","event:/music/title","Music","Title screen.","new","2","A looping region. The game needs code to start and stop music."],
+  [B.Mu,"Music","event:/music/splash","2D one-shot","The splash sting.","new","3"],
+  [B.Mu,"Music","event:/music/realm-combat","Music","Creator realms: one track, layers driven by intensity.","new","1","The best first FMOD lesson: a loop with two or three layers faded by intensity."],
+  [B.Mu,"Music","event:/music/victory","2D one-shot","A run won.","new","2"],
+  [B.Mu,"Music","event:/music/defeat","2D one-shot","A run lost.","new","2"],
+  [B.Mu,"Music","event:/music/run-summary","Music","The results screen.","new","3"],
+
+  // ---------- Story ----------
+  [B.S,"The Station","event:/story/station-room","2D loop","The Station's main room tone.","new","2"],
+  [B.S,"The Station","event:/story/digitizer-charge","2D one-shot","The Digitizer spins up.","new","2"],
+  [B.S,"The Station","event:/story/digitize-in","2D one-shot","Taka goes into Indoxilus.","new","2"],
+  [B.S,"The Station","event:/story/digitize-out","2D one-shot","Taka comes back to the Station.","new","2"],
+  [B.S,"The Station","event:/music/station","Music","Station theme.","new","2","Bank: Music or Story, your call."],
+  [B.S,"The Station","event:/story/testing-area","2D loop","The virtual testing pad's hum.","new","3"],
+  [B.S,"Comms","event:/story/comms-open","2D one-shot","Tamika comes on the line.","new","2","Run remarks already exist, so this gets used a lot."],
+  [B.S,"Comms","event:/story/comms-close","2D one-shot","Tamika goes off the line.","new","2"],
+  [B.S,"Comms","event:/story/comms-static","2D loop","A faint bed under her lines.","new","3","Route to the Comms bus."],
+  [B.S,"Whispers","event:/story/whisper-near","3D loop","A Whisper is close.","new","2","Violet: the sound should feel like its colour."],
+  [B.S,"Whispers","event:/story/whisper-revealed","3D one-shot","A Whisper shows itself.","new","2"],
+  [B.S,"Whispers","event:/story/whisper-speak","2D one-shot","A Whisper's line starts.","new","2"],
+  [B.S,"Whispers","event:/story/lost-team","3D loop","A lost team Whisper (Tegaro's crew).","new","3","A variation of whisper-near, slightly off."],
+
+  // ---------- Bosses ----------
+  [B.Bo,"Any boss","event:/realm/boss-intro","3D one-shot","Its pieces break off the page.","borrows:guardian-awakened","2"],
+  [B.Bo,"Any boss","event:/realm/boss-shield-on","3D one-shot","Its shield comes on.","borrows:blast","2"],
+  [B.Bo,"Any boss","event:/realm/boss-landed","3D one-shot","It lands.","borrows:blast","2"],
+  [B.Bo,"Any boss","event:/realm/boss-staggered","3D one-shot","It's staggered.","borrows:impact-anchor","2"],
+  [B.Bo,"Any boss","event:/realm/boss-phase","2D one-shot","It changes phase.","borrows:final-wave-started","2"],
+  [B.Bo,"Any boss","event:/realm/boss-anger","3D one-shot","Its anger rises.","borrows:blast","3"],
+  [B.Bo,"Any boss","event:/realm/boss-scream","3D one-shot","It screams.","borrows:guardian-awakened","3"],
+  [B.Bo,"Any boss","event:/realm/boss-defeated","3D one-shot","It falls.","borrows:guardian-defeated","2"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-plate-thrown","3D one-shot","Plate thrown.","borrows:dash","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-leap-up","3D one-shot","Leaps up.","borrows:dash","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-bomb-landed","3D one-shot","A bomb lands.","borrows:impact-anchor","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-bomb-burst","3D one-shot","A bomb bursts.","borrows:blast","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-bomb-popped","3D one-shot","A bomb shot down.","borrows:impact-enemy","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-ring-burst","3D one-shot","Ring Burst.","borrows:dash","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-fences-up","3D one-shot","Fences rise.","borrows:gate-opened","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-sentinel-shot","3D one-shot","A sentinel fires.","borrows:shot-enemy","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-sentinel-gone","3D one-shot","A sentinel destroyed.","borrows:blast","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-plate-mended","3D one-shot","A plate mends.","borrows:gate-opened","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-halo","2D one-shot","The halo.","borrows:final-wave-started","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-page-row","3D one-shot","A row of the page torn up.","borrows:guardian-defeated","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-cage","3D one-shot","The cage closes.","borrows:gate-opened","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-cage-hit","3D one-shot","The cage is hit.","borrows:cover-broken","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-giant-beam","3D one-shot","The XIHEX giant beam.","borrows:guardian-defeated","3"],
+  [B.Bo,"Xerxes","event:/realm/xerxes-eye-burst","3D one-shot","The eye bursts.","borrows:blast","3"],
+
+  // ---------- Realm 1 ----------
+  [B.R1,"Realm 1","event:/realm1/ambience","2D loop","A bed under Realm 1's live site.","new","2","Quiet enough to sit under the site's own motion."],
+  [B.R1,"Realm 1","event:/music/realm1-explore","Music","Walking between fights.","new","2"],
+  [B.R1,"Realm 1","event:/music/realm1-combat","Music","Fights; layers driven by intensity.","new","2","Can share stems with realm-combat."],
+  [B.R1,"Realm 1","event:/music/realm1-boss","Music","Realm 1's boss fight.","new","2","Use a parameter or transition markers for phases."],
+  [B.R1,"Realm 1","event:/realm1/zone-enter","2D one-shot","Entering one of Realm 1's zones.","new","3"],
+  [B.R1,"Realm 1 boss","event:/realm1/boss-move-1-tell","3D one-shot","Move 1's warning (name it from your draft).","new","2","Every move gets a tell and a hit. Copy these rows per move."],
+  [B.R1,"Realm 1 boss","event:/realm1/boss-move-1-hit","3D one-shot","Move 1 landing.","new","2"],
+  [B.R1,"Realm 1 boss","event:/realm1/boss-move-2-tell","3D one-shot","Move 2's warning.","new","2"],
+  [B.R1,"Realm 1 boss","event:/realm1/boss-move-2-hit","3D one-shot","Move 2 landing.","new","2"],
+  [B.R1,"Realm 1 boss","event:/realm1/boss-move-3-tell","3D one-shot","Move 3's warning.","new","2"],
+  [B.R1,"Realm 1 boss","event:/realm1/boss-move-3-hit","3D one-shot","Move 3 landing.","new","2"]
+];
+
+const BANK_ORDER = ["Master","Realm","UI","Music","Story","Bosses","Realm1"];
+const keyOf = (p) => p.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 180);
+const rows = E.map(([bank, fam, path, kind, when, today, pri, note]) => ({ bank, fam, path, kind, when, today, pri, note: note || "", key: keyOf(path) }));
+const state = {}; // key -> 0|1|2
+const view = { bank: null, pri: "all", today: "all", q: "" };
+let db = null, canWrite = false, local = false;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function todayChip(t) {
+  if (t === "wired") return '<span class="today wired">WIRED</span>';
+  if (t === "silent") return '<span class="today silent">SILENT</span>';
+  if (t === "new") return '<span class="today new">NEW</span>';
+  return '<span class="today borrow">BORROWS</span><span class="note">' + esc(t.slice(8)) + "</span>";
+}
+const PRI = { "1": "1 START", "2": "2 REALM 1", "3": "3 LATER" };
+
+function matches(r) {
+  if (view.bank && r.bank !== view.bank) return false;
+  if (view.pri !== "all" && r.pri !== view.pri) return false;
+  if (view.today === "wired" && r.today !== "wired") return false;
+  if (view.today === "code" && r.today === "wired") return false;
+  if (view.today === "open" && (state[r.key] || 0) === 2) return false;
+  if (view.q) {
+    const hay = (r.path + " " + r.when + " " + r.note + " " + r.fam + " " + r.bank + " " + r.today).toLowerCase();
+    if (!hay.includes(view.q)) return false;
+  }
+  return true;
+}
+
+function renderBanks() {
+  $("banks").innerHTML = BANK_ORDER.map((b) => {
+    const rs = rows.filter((r) => r.bank === b);
+    const h = rs.filter((r) => state[r.key] === 2).length;
+    const m = rs.filter((r) => state[r.key] === 1).length;
+    const n = rs.length;
+    return `<button class="bank" data-b="${b}" aria-pressed="${view.bank === b}" title="${esc(BANK_NOTE[b])}">
+      <span class="name">${b}.bank</span>
+      <span class="bar"><i class="h" style="width:${(h / n) * 100}%"></i><i class="m" style="width:${(m / n) * 100}%"></i></span>
+      <span class="nums">${h} HEARD · ${m} MADE · ${n}</span></button>`;
+  }).join("");
+}
+
+function renderRows() {
+  const shown = rows.filter(matches);
+  let html = "", lastBank = null, lastFam = null;
+  for (const r of shown) {
+    if (r.bank !== lastBank) {
+      html += `<tr class="bankrow"><td colspan="6"><h2>${r.bank}.bank<span>${esc(BANK_NOTE[r.bank])}</span></h2></td></tr>`;
+      lastBank = r.bank; lastFam = null;
+    }
+    if (r.fam !== lastFam) { html += `<tr class="grouprow"><td colspan="6">${esc(r.fam)}</td></tr>`; lastFam = r.fam; }
+    const s = state[r.key] || 0;
+    html += `<tr class="${s === 2 ? "done" : ""}">
+      <td><button class="st" data-k="${r.key}" data-s="${s}" ${canWrite ? "" : "disabled"} aria-label="${["To make", "Made in FMOD", "Heard in game"][s]}: ${esc(r.path)}">${["", "½", "✓"][s]}</button></td>
+      <td><span class="path">${esc(r.path)}</span>${r.note ? `<span class="note">${esc(r.note)}</span>` : ""}</td>
+      <td><span class="kind">${esc(r.kind.toUpperCase())}</span></td>
+      <td>${esc(r.when)}</td>
+      <td>${todayChip(r.today)}</td>
+      <td><span class="pri p${r.pri}">${PRI[r.pri]}</span></td></tr>`;
+  }
+  $("rows").innerHTML = html || '<tr><td colspan="6" style="padding:24px;color:var(--muted)">No events match these filters.</td></tr>';
+  $("count").textContent = `${shown.length} OF ${rows.length} EVENTS`;
+}
+function render() { renderBanks(); renderRows(); }
+
+function segment(id, prop) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    view[prop] = b.dataset.v;
+    for (const x of $(id).querySelectorAll("button")) x.setAttribute("aria-pressed", x === b);
+    renderRows();
+  });
+}
+segment("priSeg", "pri"); segment("todaySeg", "today");
+$("q").addEventListener("input", (e) => { view.q = e.target.value.trim().toLowerCase(); renderRows(); });
+$("banks").addEventListener("click", (e) => {
+  const b = e.target.closest(".bank"); if (!b) return;
+  view.bank = view.bank === b.dataset.b ? null : b.dataset.b; render();
+});
+
+// Off Claude (the team's handoff site), ticks are kept in this browser only.
+const LOCAL_KEY = "realm-sound.progress";
+const readLocal = () => { try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) || {}; } catch (e) { return {}; } };
+const writeLocal = () => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); return true; } catch (e) { return false; } };
+function goLocal() {
+  local = true;
+  Object.assign(state, readLocal());
+  canWrite = true;
+  setStatus("Progress saves in this browser only");
+  render();
+}
+
+const pending = new Map(); let writing = new Set();
+async function save(key) {
+  if (local) { setStatus(writeLocal() ? "Saved in this browser" : "This browser won't save progress"); return; }
+  if (writing.has(key)) { pending.set(key, true); return; }
+  writing.add(key);
+  try { await db.collection("progress").doc(key).set({ s: state[key] || 0 }); setStatus("Saved"); }
+  catch (err) { setStatus(err && err.code === "invalid_argument" ? "Read-only: only editors can tick events" : "Couldn't save just now; your last tick may not have stuck"); if (err && err.code === "invalid_argument") { canWrite = false; renderRows(); } }
+  finally { writing.delete(key); if (pending.delete(key)) save(key); }
+}
+$("rows").addEventListener("click", (e) => {
+  const b = e.target.closest(".st"); if (!b || b.disabled) return;
+  const k = b.dataset.k; state[k] = ((state[k] || 0) + 1) % 3; render(); save(k);
+});
+function setStatus(t) { $("saveStatus").textContent = t; }
+
+render();
+
+(async () => {
+  if (!window.claude || !claude.use) { goLocal(); return; }
+  // Inside Claude the other handoff pages aren't beside this one.
+  $("hnav").hidden = true;
+  db = await claude.use("db");
+  if (!db) { goLocal(); return; }
+  const user = await claude.use("user");
+  const w = user ? await user.can("data.write") : null;
+  canWrite = w !== false;
+  let loaded = false;
+  const timer = setTimeout(() => { if (!loaded) setStatus("Saved progress can't be reached yet"); }, 10000);
+  db.collection("progress").onSnapshot((snap) => {
+    for (const d of snap.docs) { const v = d.data(); if (v && typeof v.s === "number" && !writing.has(d.id)) state[d.id] = v.s; }
+    if (!snap.metadata.fromCache) { loaded = true; clearTimeout(timer); setStatus(canWrite ? "Progress saves as you tick" : "View only"); }
+    render();
+  }, () => { clearTimeout(timer); setStatus("Saved progress is unavailable"); });
+})();
+}
+</script>
+</body>
+</html>
